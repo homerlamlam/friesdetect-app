@@ -1,8 +1,10 @@
 # FriesDetect 🍟
 
-双击 **启动薯条检测.cmd**，或在服务运行时打开 [本机网页](http://127.0.0.1:8371/)。这台电脑已装好依赖、前端和模型，日常使用无需联网。
+在已装好 uv 和 Node.js 20 的 Windows 电脑上双击 **启动薯条检测.cmd**，或在服务运行时打开 [本机网页](http://127.0.0.1:8371/)。初次启动会安装依赖、构建前端和下载模型，之后在本机检测无需联网。
 
 多人试玩使用独立网站和数据库。分享 [固定入口](https://homerlamlam.github.io/friesdetect/) 前请看 [启动与部署说明](CLOUD.md)，原来的 8371 端口请保持本机使用。
+
+私有仓库 `homerlamlam/friesdetect-app` 保存源码、测试、内置示例和模型下载脚本。数据库、上传照片、反馈、训练集导出和模型权重均保留在仓库之外。公开仓库 `homerlamlam/friesdetect` 只用于试玩入口。
 
 ## 收集反馈
 
@@ -59,6 +61,7 @@ npm run build
 模型权重约 245 MB。首次下载会校验文件摘要。仓库内的 models/prompts.npy 已预计算分类文本向量。如需修改文本，可安装 tokenizers==0.22.2 后运行 make_prompts.py。前端可另开终端运行 npm run dev 代理本机 API。FRIES_PORT 和 FRIES_DATA_DIR 分别覆盖服务端口和数据目录。
 
 ```powershell
+npm test
 uv pip install --python .venv/Scripts/python.exe pytest httpx
 .venv/Scripts/python.exe -m pytest -q tests
 ```

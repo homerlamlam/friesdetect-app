@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type MouseEvent} from "react"
 import {Check, Crown, Download, Eye, EyeOff, ZoomOut, ZoomIn} from "lucide-react"
 import {num, photo, topFry, type Fry, type Point, type Result} from "./data"
+import {layoutMarkers, type Marker} from "./markers"
 
 export type Mode = "prediction" | "mine" | "blind"
 export const scoreLabel = (f:Fry, mode:Mode)=>mode==="prediction"?f.predicted:mode==="mine"?f.rating??"–":"#"+num(f.number)
@@ -15,66 +16,47 @@ export function fryStroke(f:Fry, w:number, h:number, focused=false){
   return focused ? 1.1+.7*t : .75+.5*t
 }
 
-/** Position scores close to their actual centres, using guide lines only when displaced. */
-function place(items:Fry[], w:number, h:number, size:number){
-  const placed:Point[]=[]
-  for(const f of items){
-    const ox=f.center[0]*w, oy=f.center[1]*h
-    let best=Infinity
-    let dest:Point=[ox,oy]
-    for(let radius=0;radius<14;radius++){
-      const steps=radius===0?1:radius*6
-      for(let k=0;k<steps;k++){
-        const angle=k/steps*Math.PI*2
-        const x=clamp(ox+Math.cos(angle)*radius*size*.53,size*.66,w-size*.66)
-        const y=clamp(oy+Math.sin(angle)*radius*size*.53,size*.54,h-size*.54)
-        let cost=Math.hypot(x-ox,y-oy)
-        for(const [a,b] of placed){
-          if(Math.abs(x-a)<size*1.32 && Math.abs(y-b)<size*1.06)cost+=size*30
-        }
-        if(cost<best){best=cost;dest=[x,y]}
-      }
-      if(best<size*12)break
-    }
-    placed.push(dest)
-  }
-  return placed.map(([x,y])=>[x/w,y/h] as Point)
-}
-
-function savePhoto(img:HTMLImageElement, scan:Result & {id:string}, mode:Mode, positions:Point[], ratio:number){
+function savePhoto(img:HTMLImageElement, scan:Result & {id:string}, mode:Mode, markers:Marker[], dims:Point){
   const c=document.createElement("canvas")
   const w=img.naturalWidth,h=img.naturalHeight
-  const scale=w/(img.clientWidth||w)
-  const px=Math.max(12, Math.min(w*ratio, w*.064))
+  const [displayW,displayH]=dims
   const bottom=Math.round(w*.09)
   c.width=w;c.height=h+bottom
   const ctx=c.getContext("2d")!
   ctx.drawImage(img,0,0)
   const winner=mode==="prediction"?topFry(scan.fries):null
+  ctx.save()
+  ctx.scale(w/displayW,h/displayH)
   ctx.lineJoin="round"
   for(const [i,f] of scan.fries.entries()){
     ctx.beginPath()
-    f.polygon.forEach(([x,y])=>ctx.lineTo(x*w,y*h))
+    f.polygon.forEach(([x,y])=>ctx.lineTo(x*displayW,y*displayH))
     ctx.closePath()
-    ctx.lineWidth=fryStroke(f,w/scale,h/scale)*scale
+    ctx.lineWidth=fryStroke(f,displayW,displayH)
     ctx.strokeStyle="#ffffffd5";ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(f.center[0]*w,f.center[1]*h)
-    ctx.lineTo(positions[i][0]*w,positions[i][1]*h)
-    ctx.strokeStyle="#311e14";ctx.stroke()
+    const tag=markers[i]
+    if(tag.leader){
+      ctx.beginPath()
+      ctx.moveTo(f.center[0]*displayW,f.center[1]*displayH)
+      ctx.lineTo(tag.x,tag.y)
+      ctx.strokeStyle="#311e14";ctx.stroke()
+    }
   }
+  ctx.textAlign="center";ctx.textBaseline="middle"
+  ctx.strokeStyle="#321e16"
   scan.fries.forEach((f,i)=>{
-    const x=positions[i][0]*w,y=positions[i][1]*h
+    const {x,y,width,height,fontSize}=markers[i]
     ctx.fillStyle=f.predicted===winner?.predicted?"#ffd43c":"#fffdf8"
-    ctx.lineWidth=px*.055
+    ctx.lineWidth=height<22?1:1.5
     ctx.beginPath()
-    ctx.roundRect(x-px*.6,y-px*.46,px*1.2,px*.92,px*.44)
+    ctx.roundRect(x-width/2,y-height/2,width,height,height/2)
     ctx.fill();ctx.stroke()
     ctx.fillStyle="#321e16"
-    ctx.textAlign="center";ctx.textBaseline="middle"
-    ctx.font="bold "+px*.48+"px Arial"
-    ctx.fillText(String(scoreLabel(f,mode)),x,y+px*.03,px*1.05)
+    ctx.font="bold "+fontSize+"px Arial"
+    ctx.fillText(String(scoreLabel(f,mode)),x,y+.5,width-4)
   })
+  ctx.restore()
+  ctx.textBaseline="middle"
   ctx.fillStyle="#ffde63";ctx.fillRect(0,h,w,bottom)
   ctx.font="900 "+w*.039+"px 'Lilita One',Arial";ctx.fillStyle="#321e16";ctx.textAlign="left"
   ctx.fillText("FriesDetect",.04*w,h+bottom*.53)
@@ -121,8 +103,7 @@ export function Photo({scan,source,select,selected,mode,adding,start,mark,imageR
     const bottom=Math.max(...fries.map(f=>f.bbox[1]+f.bbox[3]))
     return {x:(left+right)/2,y:(top+bottom)/2,width:right-left,height:bottom-top}
   },[fries])
-  const size=Math.round(clamp(Math.min(w<470?25:32, Math.sqrt(w*h*group.width*group.height/(fries.length+1))*.49),20,32))
-  const points=useMemo(()=>place(fries,w,h,size),[fries,w,h,size])
+  const markers=useMemo(()=>layoutMarkers(fries,w,h,f=>String(scoreLabel(f,mode))),[fries,w,h,mode])
   const hidden=original&&!adding
   useEffect(()=>setOriginal(false),[adding, mode, selected])
   useEffect(()=>{
@@ -172,20 +153,21 @@ export function Photo({scan,source,select,selected,mode,adding,start,mark,imageR
             vectorEffect="non-scaling-stroke" onClick={()=>{if(!adding)select(f.id)}}
             className={f.id===selected&&!adding?"focused":""}/>)}
           {!adding&&fries.map((f,i)=>{
-            const [x,y]=points[i]
-            if(Math.hypot((x-f.center[0])*w,(y-f.center[1])*h)<size*.43)return null
-            return <line key={f.id} x1={x*1000} y1={y*1000} x2={f.center[0]*1000} y2={f.center[1]*1000}
+            const {x,y,leader}=markers[i]
+            if(!leader)return null
+            return <line key={f.id} x1={x/w*1000} y1={y/h*1000} x2={f.center[0]*1000} y2={f.center[1]*1000}
               strokeWidth={fryStroke(f,w,h)} vectorEffect="non-scaling-stroke"/>
           })}
         </svg>}
         {!adding&&!hidden&&fries.map((f,i)=>{
           const isBest=f.predicted===winner?.predicted
           const val=scoreLabel(f,mode)
-          return <button key={f.id} className={"marker"+(f.id===selected?" chosen":"")+(isBest?" best":"")}
+          const tag=markers[i]
+          return <button key={f.id} className={"marker"+(tag.height<22?" compact":"")+(f.id===selected?" chosen":"")+(isBest?" best":"")}
             onClick={()=>select(f.id)} aria-pressed={f.id===selected}
             aria-label={mode==="blind"?"薯条 "+val:(mode==="prediction"?"预测 "+val+" 分":f.rating===null?"还没评分":"试吃 "+val+" 分")}
-            style={{left:points[i][0]*100+"%",top:points[i][1]*100+"%",fontSize:size*(String(val).length>2?.43:.54),height:size,width:size*1.22}}>
-            {isBest&&size>20&&points[i][1]*h>size*1.2&&<Crown className="crown" fill="#ffce28" strokeWidth={2.6}/>}
+            style={{left:tag.x,top:tag.y,fontSize:tag.fontSize,height:tag.height,width:tag.width}}>
+            {isBest&&!tag.leader&&tag.height>=20&&tag.y>tag.height*1.3&&<Crown className="crown" fill="#ffce28" strokeWidth={2.6}/>}
             {val}
             {f.rating!==null&&mode!=="mine"&&<i><Check size={10} strokeWidth={4}/></i>}
           </button>
@@ -198,7 +180,7 @@ export function Photo({scan,source,select,selected,mode,adding,start,mark,imageR
       <button className="plain" aria-pressed={hidden} disabled={adding||!scan.count} onClick={()=>setOriginal(!hidden)}>
         {hidden?<EyeOff/>:<Eye/>}{hidden?"显示标记":"看原图"}
       </button>
-      <button className="plain" disabled={!loaded||adding||!scan.count} onClick={()=>savePhoto(img.current!,scan,mode,points,size/w)}><Download/>保存标分图</button>
+      <button className="plain" disabled={!loaded||adding||!scan.count} onClick={()=>savePhoto(img.current!,scan,mode,markers,dims)}><Download/>保存标分图</button>
     </div>
   </div>
 }

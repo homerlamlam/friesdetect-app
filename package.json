@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test": "tsc --allowJs --target ES2020 --module ESNext --moduleResolution bundler --skipLibCheck --outDir tmp/unit tests/markers.test.mjs && node --test tmp/unit/tests/markers.test.mjs",
     "build:cloud": "tsc --noEmit && vite build --mode cloud --outDir dist-cloud",
     "build": "tsc --noEmit && vite build",
     "dev": "vite"

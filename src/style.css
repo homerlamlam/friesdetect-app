@@ -203,11 +203,15 @@ dialog::backdrop { background: #24180e73; backdrop-filter: blur(3px); }
 .marker {
   position: absolute; transform: translate(-50%,-50%); font-family: "Lilita One",sans-serif;
   background: var(--cream); border-radius: 100px; border: 2px solid var(--ink);
-  box-shadow: 0 2px 0 var(--ink); transition: scale .13s ease;
+  box-shadow: 0 2px 0 var(--ink); line-height: 1; white-space: nowrap;
 }
+.marker.compact { border-width: 1px; box-shadow: 0 1px 0 var(--ink); }
+.marker::before { content: ""; position: absolute; width: max(100%,24px); height: max(100%,24px); }
 .marker.best { background: var(--gold); }
 .marker.chosen { background: var(--red); color: #fff; z-index: 2; box-shadow: 0 0 0 2px white, 0 3px 0 var(--ink); }
-.marker i { display: grid; place-items: center; position: absolute; bottom: -5px; right: -5px; width: 15px; height: 15px; border: 1px solid white; border-radius: 50%; background: var(--positive); color: white; }
+.marker.compact.chosen { box-shadow: 0 0 0 1px white, 0 2px 0 var(--ink); }
+.marker i { display: grid; place-items: center; position: absolute; bottom: -.4em; right: -.4em; width: .85em; height: .85em; border: 1px solid white; border-radius: 50%; background: var(--positive); color: white; }
+.marker i svg { width: 80%; height: 80%; }
 .marker .crown { position: absolute; width: 70%; height: auto; transform: translateX(-50%) rotate(-10deg); left: 45%; bottom: 95%; color: var(--ink); }
 .marking { cursor: crosshair; }
 .marking .outlines polygon { pointer-events: none; stroke-dasharray: 4 4; }

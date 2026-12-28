@@ -2,7 +2,11 @@
 
 ## 开给几位朋友
 
-Windows 项目目录已经备好环境、模型和 Cloudflare 客户端。临时试玩期间，照片经 Cloudflare 转发到这台电脑处理。请勿拍摄敏感信息。电脑、网络、程序和隧道需要一直运行。
+临时试玩期间，照片经 Cloudflare 转发到这台电脑处理。请勿拍摄敏感信息。电脑、网络、程序和隧道需要一直运行。
+
+从私有仓库首次安装时，先按 [开发与复现](README.md#开发与复现) 安装依赖和模型，再运行 `npm run build:cloud`。用 `.venv\Scripts\python.exe cloud.py` 可在本机预览多人版。开放公网前先关闭这个预览，腾出 7860 端口。
+
+Windows 公网试玩还需将 [cloudflared 的 Windows x64 客户端](https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe) 放在 `tmp/cloudflared-2026.12.2.exe`，启动脚本会校验文件摘要。用 GitHub CLI 登录有权限更新公开入口的账号。启动公网试玩会更换固定入口指向的地址。
 
 1. 给朋友发 [固定入口](https://homerlamlam.github.io/friesdetect/) 或让他们扫 `output/FriesDetect-QR.png`。本机可打开 [电脑预览](http://127.0.0.1:7860/)。入口和试玩服务都需要网络可达，不同地区的连接情况可能不同。
 2. 双击「停止公网试玩.cmd」可停止试玩。入口继续存在，访问时会显示连接提示。停止不会影响 8371 本机版，不会清空照片或评分。
