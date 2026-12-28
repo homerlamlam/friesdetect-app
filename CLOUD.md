@@ -4,7 +4,7 @@
 
 临时试玩期间，照片经 Cloudflare 转发到这台电脑处理。请勿拍摄敏感信息。电脑、网络、程序和隧道需要一直运行。
 
-从私有仓库首次安装时，先按 [开发与复现](README.md#开发与复现) 安装依赖和模型，再运行 `npm run build:cloud`。用 `.venv\Scripts\python.exe cloud.py` 可在本机预览多人版。开放公网前先关闭这个预览，腾出 7860 端口。
+首次从源码安装时，先按 [开发与复现](README.md#开发与复现) 安装依赖和模型，再运行 `npm run build:cloud`。用 `.venv\Scripts\python.exe cloud.py` 可在本机预览多人版。开放公网前先关闭这个预览，腾出 7860 端口。
 
 Windows 公网试玩还需将 [cloudflared 的 Windows x64 客户端](https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe) 放在 `tmp/cloudflared-2026.12.2.exe`，启动脚本会校验文件摘要。用 GitHub CLI 登录有权限更新公开入口的账号。启动公网试玩会更换固定入口指向的地址。
 
