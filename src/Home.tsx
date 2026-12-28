@@ -1,6 +1,7 @@
-import {useState, type DragEvent} from "react"
-import {ArrowUpRight, Camera, ImagePlus, MousePointer2, ScanLine, Smartphone} from "lucide-react"
-import {cloud, localDevice, samples} from "./data"
+import {useEffect, useState, type DragEvent} from "react"
+import {ArrowUpRight, Camera, ImagePlus, MousePointer2, RefreshCw, ScanLine, Smartphone} from "lucide-react"
+import {cloud, localDevice, request} from "./data"
+import {chooseCards, exampleResult, starters, type Card} from "./gallery"
 
 export function Spark({className=""}: {className?: string}) {
   return <svg className={className} viewBox="0 0 40 48" aria-hidden="true">
@@ -12,11 +13,68 @@ export function Spark({className=""}: {className?: string}) {
 type Props = {
   pick: (camera: boolean) => void
   upload: (file: File) => void
-  example: (name: string) => void
+  view: (key: string) => void
   connect: () => void
 }
 
-export function Home({pick, upload, example, connect}: Props) {
+function Gallery({view}:Pick<Props,"view">){
+  const [cards,setCards]=useState(()=>chooseCards([],[]))
+  const [turn,setTurn]=useState(0)
+  const [loading,setLoading]=useState(false)
+  const [error,setError]=useState(false)
+  useEffect(()=>{
+    if(!cloud){
+      if(turn)setCards(previous=>chooseCards([],previous))
+      return
+    }
+    const controller=new AbortController()
+    const {signal}=controller
+    setLoading(true)
+    setError(false)
+    request<Card[]>("gallery",{signal,cache:"no-store"}).then(posts=>{
+      if(!signal.aborted&&(posts.length||turn))setCards(previous=>chooseCards(posts,previous))
+    }).catch(()=>{
+      if(signal.aborted)return
+      setCards(previous=>chooseCards([],previous))
+      setError(true)
+    }).finally(()=>{if(!signal.aborted)setLoading(false)})
+    return ()=>controller.abort()
+  },[turn])
+  function unavailable(key:string){
+    if(exampleResult(key))return
+    setCards(previous=>{
+      const demo=starters.find(s=>!previous.some(c=>c.key===s.key))
+      return demo?previous.map(c=>c.key===key?demo:c):previous
+    })
+  }
+  return <section className="examples" aria-labelledby="gallery-title">
+    <div className="example-head">
+      <div className="sparkle-pair" aria-hidden="true"><Spark/><Spark/></div>
+      <h2 id="gallery-title">大家的薯条</h2>
+      <span>点开照片，看每根薯条的预测分</span>
+      <button className="plain gallery-refresh" onClick={()=>setTurn(n=>n+1)} disabled={loading}
+        title="刷新薯条照片">
+        <RefreshCw key={turn} className={loading?"spin":turn?"turned":""} aria-hidden="true"/>换一换
+      </button>
+    </div>
+    {error&&<p role="status" className="gallery-error">暂时加载不了公开照片，先看看这三盒示例吧。</p>}
+    <div className="example-grid" aria-busy={loading} aria-live="polite">
+      {cards.map(({key,score},i)=>{
+        const demo=exampleResult(key)
+        return <button key={key} className="sample outline" onClick={()=>view(key)}
+          aria-label={`第 ${i+1} 盒，整盒预测 ${score} 分，查看每根薯条的分数`}>
+          <div className="sample-image"><img src={demo?`/photos/${key}.webp`:`/api/gallery/${key}/thumb`}
+            onError={()=>unavailable(key)} alt="" className={key==="wave"?"wave":""}/></div>
+          <div className="sample-title">
+            <span>整盒<strong>{score}</strong>分</span><ArrowUpRight aria-hidden="true" strokeWidth={2.4}/>
+          </div>
+        </button>
+      })}
+    </div>
+  </section>
+}
+
+export function Home({pick, upload, view, connect}: Props) {
   const [dragging, setDragging] = useState(false)
   const camera = cloud || !localDevice || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
   function drop(e: DragEvent) {
@@ -55,18 +113,6 @@ export function Home({pick, upload, example, connect}: Props) {
       </div>
       {dragging && <div className="drop"><ScanLine size={48}/>松开即可检测</div>}
     </section>
-    <section className="examples">
-      <div className="example-head">
-        <div className="sparkle-pair" aria-hidden="true"><Spark/><Spark/></div>
-        <h2>试试示例</h2><span>点击照片，体验检测效果</span>
-      </div>
-      <div className="example-grid">
-        {Object.entries(samples).map(([key,title])=>
-          <button key={key} className="sample outline" onClick={()=>example(key)}>
-            <div className="sample-image"><img src={`/photos/${key}.webp`} alt="" width="1536" height="1024"/></div>
-            <div className="sample-title">{title}<ArrowUpRight aria-hidden="true" strokeWidth={2.4}/></div>
-          </button>)}
-      </div>
-    </section>
+    <Gallery view={view}/>
   </main>
 }

@@ -25,6 +25,7 @@ export type Summary = {
   count: number
   rated: number
   share?: string | null
+  gallery?: string | null
   consent?: number
 }
 export type Scan = Summary & {fries: Fry[]}

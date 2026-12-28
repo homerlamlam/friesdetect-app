@@ -77,6 +77,7 @@ type Props={
   scan:Result & {id:string}
   source?:string
   imageReady?:(image:HTMLImageElement)=>void
+  imageError?:()=>void
   select:(s:string)=>void
   selected?:string
   mode:Mode
@@ -85,7 +86,7 @@ type Props={
   mark:(p:Point)=>void
 }
 
-export function Photo({scan,source,select,selected,mode,adding,start,mark,imageReady}:Props){
+export function Photo({scan,source,select,selected,mode,adding,start,mark,imageReady,imageError}:Props){
   const board=useRef<HTMLDivElement>(null)
   const img=useRef<HTMLImageElement>(null)
   const [dims,setDims]=useState<Point>([600,400])
@@ -145,7 +146,7 @@ export function Photo({scan,source,select,selected,mode,adding,start,mark,imageR
     <div className={"photo-scroll"+(zoom?" zoomed":"")}>
       <div ref={board} className={"photo-board"+(adding?" marking":"")} onClick={click}
         style={{aspectRatio:width+"/"+height, width:zoom?"200%":`min(100%, ${Math.round(61*width/height)}vh)`}}>
-        <img draggable={false} className="photo" ref={img} src={source??photo(scan.id)} alt="本次薯条检测照片"
+        <img draggable={false} className="photo" ref={img} src={source??photo(scan.id)} alt="本次薯条检测照片" onError={imageError}
           onLoad={e=>{setLoaded(true);imageReady?.(e.currentTarget)}}/>
         {!hidden&&<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" className="outlines">
           {fries.map(f=><polygon key={f.id} points={f.polygon.map(([x,y])=>x*1000+","+y*1000).join(" ")}

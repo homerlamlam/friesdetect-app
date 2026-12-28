@@ -111,19 +111,24 @@ nav { gap: 32px; font-size: .94rem; margin-left: auto; }
 .spark.mini { width: 4.4%; top: 46%; left: 6%; color: #fffdf4; }
 .spark.right { width: 5.4%; right: 2%; top: 19%; color: #fffdf4; transform: rotate(12deg); }
 .drop { position: absolute; z-index: 3; inset: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; font-size: 1.6rem; font-weight: 900; background: #ffed9af5; border: 3px dashed var(--ink); border-radius: 20px; pointer-events:none; }
-.examples { margin-top: 43px; }
-.example-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-.sparkle-pair { width: 32px; height: 31px; position: relative; margin-right: 1px; }
+.examples { margin-top: 43px; container: gallery / inline-size; }
+.example-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.sparkle-pair { flex: none; width: 32px; height: 31px; position: relative; margin-right: 1px; }
 .sparkle-pair svg { position: absolute; width: 24px; color: var(--honey); bottom: 0; }
 .sparkle-pair svg+svg { width: 12px; right: -1px; top: -1px; }
 .example-head h2 { font: 900 1.57rem/1.4 var(--heading); }
 .example-head span { color: var(--sub); font-size: .91rem; margin-left: 5px; align-self: center; padding-top: 4px; }
+.gallery-refresh { margin-left: auto; min-height: 40px; padding: 0 5px; font-size: .94rem; white-space: nowrap; }
+.gallery-refresh .turned { animation: spin .38s ease-out; }
+.gallery-error { margin: 0 0 12px; color: var(--sub); font-size: .875rem; }
 .example-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(15px,2vw,25px); }
 .sample { display: block; overflow: hidden; border-radius: 20px; text-align: left; transition: transform .16s,box-shadow .16s; }
 .sample-image { aspect-ratio: 2.24; overflow: hidden; border-bottom: 2px solid var(--ink); background: #f6ecd9; }
 .sample-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
-.sample:last-child img { object-position: 50% 30%; }
-.sample-title { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 15px; font-size: 1.08rem; font-weight: 700; }
+.sample-image img.wave { object-position: 50% 30%; }
+.sample-title { display: flex; align-items: center; justify-content: space-between; padding: 13px 20px 14px; font-size: 1rem; font-weight: 700; }
+.sample-title span { display: inline-flex; gap: .34em; align-items: center; white-space: nowrap; }
+.sample-title strong { color: #bf301a; font: 400 1.72em/1 "Lilita One",sans-serif; }
 .sample-title svg { width: 23px; height: 23px; }
 
 /* Guide, pairing and progress. */
@@ -347,14 +352,17 @@ button.btn:active:not(:disabled),button.history-button:active,button.sample:acti
   .examples { margin-top: 29px; }
   .example-head { margin-bottom: 13px; gap: 6px; }
   .example-head h2 { font-size: 1.23rem; }
-  .example-head span { font-size: .785rem; padding: 0; }
+  .example-head span { display: none; }
+  .gallery-refresh { font-size: .84rem; gap: 5px; padding-right: 2px; }
   .sparkle-pair { width: 25px; height: 24px; }
   .sparkle-pair svg { width: 19px; }
   .sparkle-pair svg+svg { width: 10px; }
   .example-grid { gap: 11px; }
   .sample { border-radius: 14px; box-shadow: 0 3px 0 var(--ink); border-width: 2px; }
   .sample-image { aspect-ratio: 1.05; }
-  .sample-title { justify-content: center; font-size: .85rem; padding: 10px 0; }
+  .sample-title { justify-content: center; font-size: .82rem; padding: 9px 0; }
+  .sample-title span { gap: .23em; }
+  .sample-title strong { font-size: 1.53em; }
   .sample-title svg { display:none; }
   .footer { font-size: .74rem; margin-block: 26px 13px; }
   .footer span,.footer button { gap: 4px; }
@@ -425,10 +433,21 @@ button.btn:active:not(:disabled),button.history-button:active,button.sample:acti
   .history-link img { width: 54px; }
 }
 .trial-note { margin-top: 19px; font-size: .84rem; line-height: 1.7; color: #684711; }
+@container gallery (max-width: 40rem) {
+  .example-head span, .sample-title svg { display: none; }
+  .sample-title { justify-content: center; padding-inline: 0; }
+}
+@container gallery (max-width: 18rem) {
+  .example-grid { grid-template-columns: 1fr; gap: 16px; }
+  .sample-image { aspect-ratio: 2.24; }
+  .example-head { row-gap: 4px; }
+}
 .cloud-actions { display: flex; align-items: center; gap: 18px; }
 .cloud-actions > button { min-height: 40px; font-size: .9rem; }
 .cloud-actions .share-btn { background: var(--gold); padding: 0 16px; border: 2px solid; border-radius: 40px; }
 .cloud-dialog { display: grid; gap: 16px; }
+.publish-gallery { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--soft); }
+.publish-gallery .btn { background: var(--gold); }
 .cloud-dialog p + .btn { margin-top: 0; }
 .cloud-dialog input { width: 100%; min-width: 0; padding: 11px; background: var(--paper); border: 1px solid #b1946e; border-radius: 10px; font-size: 1rem; }
 .cloud-dialog .revoke { min-height: 34px; margin: auto; }

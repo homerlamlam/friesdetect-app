@@ -6,6 +6,12 @@
 
 私有仓库 `homerlamlam/friesdetect-app` 保存源码、测试、内置示例和模型下载脚本。数据库、上传照片、反馈、训练集导出和模型权重均保留在仓库之外。公开仓库 `homerlamlam/friesdetect` 只用于试玩入口。
 
+## 大家的薯条
+
+首页每次显示三盒薯条和整盒预测分。点照片看每根薯条的分数，点「换一换」刷新。浏览结果不会新增历史记录。点示例详情里的「试着给这盒打分」可以在自己的记录中试用评分功能。
+
+多人试玩版优先展示用户主动公开的照片，不足三盒时用内置示例补齐。本机版只显示内置示例。要公开自己上传的照片，在试玩检测结果中点「分享结果 → 公开到首页」。要撤下，打开该条历史记录，点「首页已公开 → 从首页撤下」。好友链接和训练授权分别管理。
+
 ## 收集反馈
 
 点右上角「反馈」，选择问题类型，写最多 500 字，点「提交反馈」。本机版和试玩版的反馈都保存在这台电脑的 `cloud-data/feedback.sqlite3`，不会附上薯条照片、网址或分数。
@@ -67,5 +73,7 @@ uv pip install --python .venv/Scripts/python.exe pytest httpx
 ```
 
 测试使用独立数据库。演示素材和提示词见 [ARTWORK.md](ARTWORK.md)。本地排版使用 Lilita One 和 Noto Sans SC 字体子集，许可文件位于 static 目录。
+
+修改评分逻辑、模型或内置示例后，先用 `.venv\Scripts\python.exe -B -X utf8 make_gallery.py` 从三个内置素材重新生成 `src/gallery-cloud.json` 和 `src/gallery-local.json`，再构建前端。两版按各自的图像处理尺寸计算分数，脚本不读取访客记录。
 
 开发阶段另用三张公开实拍图检查遮挡、包装和背景，分别为[盒装薯条](https://commons.wikimedia.org/wiki/File:McDonald_french_fries.jpg)、[木板上堆叠的薯条](https://commons.wikimedia.org/wiki/File:French_Fries.JPG)、[盘装调味薯条](https://commons.wikimedia.org/wiki/File:Seasoned_french_fries.jpg)。这些照片没有人工试吃分，也未放入正式数据。

@@ -108,7 +108,7 @@ function Records({back, fail, view}: {back:()=>void; fail:(msg:string)=>void; vi
           <img src={photo(s.id,"thumb")} alt="" loading="lazy"/>
           <div className="history-label">
             <b>{s.example ? samples[s.example] : day(s.created)}{s.example && <span className="tag">示例</span>}</b>
-            <span>{s.count} 根薯条 · 已评分 {s.rated}/{s.count}{s.share?" · 分享中":""}{s.consent?" · 已授权":""}</span>
+            <span>{s.count} 根薯条 · 已评分 {s.rated}/{s.count}{s.gallery?" · 首页公开":""}{s.share?" · 链接分享中":""}{s.consent?" · 已授权":""}</span>
           </div>
           <div className="history-grade"><b>{s.score??"–"}</b><span>整盒预测</span></div><ChevronRight/>
         </button>
@@ -152,7 +152,7 @@ function App() {
   const view=(id:string)=>go("scan/"+id)
   const toHome=()=>go()
   const pick=(camera:boolean)=>(camera?cameraRef:uploadRef).current?.click()
-  const shared=cloud&&page.startsWith("share/")
+  const shared=(cloud&&page.startsWith("share/"))||page.startsWith("gallery/")
   const admin=!cloud&&localDevice
   const inbox=admin&&page==="inbox"
   const onHome=!shared&&!inbox&&(!page || (!page.startsWith("scan/")&&page!=="history"))
@@ -223,8 +223,8 @@ function App() {
     <input hidden ref={uploadRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif" onChange={e=>read(e.target)} />
     <input hidden ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={e=>read(e.target)}/>
     {inbox ? <FeedbackInbox back={toHome}/>
-      :shared ? <SharedResult key={page} page={page} back={toHome}/>
-      :onHome ? <Home pick={pick} upload={file=>analyse(file)} example={id=>analyse(undefined,id)} connect={()=>setModal("pair")}/>
+      :shared ? <SharedResult key={page} page={page} back={toHome} example={id=>analyse(undefined,id)}/>
+      :onHome ? <Home pick={pick} upload={file=>analyse(file)} view={key=>go("gallery/"+key)} connect={()=>setModal("pair")}/>
       :page==="history"? <Records back={toHome} view={view} fail={fail}/>
       :scan&&page==="scan/"+scan.id ? <Report key={scan.id} scan={scan} update={setScan} fail={fail}
           back={toHome} explain={()=>setModal("about")} openHistory={toHistory}/>

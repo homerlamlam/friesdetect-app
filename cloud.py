@@ -49,14 +49,21 @@ def init():
             engine TEXT, fries TEXT, original BLOB, thumb BLOB,
             share TEXT UNIQUE, consent INTEGER NOT NULL DEFAULT 0, UNIQUE(owner, example)
         )""")
+        # Existing private uploads, link shares and training consents stay unlisted.
+        if "gallery" not in {col["name"] for col in con.execute("PRAGMA table_info(scans)")}:
+            con.execute("ALTER TABLE scans ADD COLUMN gallery TEXT")
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS gallery_key ON scans(gallery) WHERE gallery IS NOT NULL")
         con.execute("CREATE INDEX IF NOT EXISTS expiration ON scans(created)")
     purge()
 
 
+def expiry_cutoff():
+    return (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="milliseconds")
+
+
 def purge():
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="milliseconds")
     with db.connect(ROOT) as con:
-        con.execute("DELETE FROM scans WHERE created < ?", (cutoff,))
+        con.execute("DELETE FROM scans WHERE created < ?", (expiry_cutoff(),))
 
 
 async def housekeeping():
@@ -126,7 +133,7 @@ async def access(request: Request, call_next):
     request.state.owner = sha256(guest.encode()).hexdigest()
 
     if api:
-        public = path.startswith("/api/shared/") or path == "/api/health"
+        public = path.startswith(("/api/shared/", "/api/gallery/")) or path in ("/api/health", "/api/gallery")
         if new and not public:
             return JSONResponse({"detail": "请允许本站使用 Cookie，再刷新页面。"}, 401)
         if request.method not in ("GET", "HEAD"):
@@ -216,7 +223,7 @@ async def submit_feedback(request: Request, note: feedback.Note):
 def history(request: Request):
     with db.connect(ROOT) as con:
         return [db.describe(row, summary=True) for row in
-                con.execute(f"SELECT {db.COLUMNS}, consent, share FROM scans WHERE owner=? ORDER BY updated DESC",
+                con.execute(f"SELECT {db.COLUMNS}, consent, share, gallery FROM scans WHERE owner=? ORDER BY updated DESC",
                             (request.state.owner,))]
 
 
@@ -279,7 +286,7 @@ class Option(BaseModel):
 
 
 @app.put("/api/scans/{sid}/{option}")
-def settings(request: Request, sid: str, option: Literal["share", "consent"], action: Option):
+def settings(request: Request, sid: str, option: Literal["share", "consent", "gallery"], action: Option):
     owner = request.state.owner
     with db.connect(ROOT) as con:
         con.execute("BEGIN IMMEDIATE")
@@ -290,11 +297,52 @@ def settings(request: Request, sid: str, option: Literal["share", "consent"], ac
             if row["example"] or (action.enabled and not db.describe(row)["rated"]):
                 raise ValueError("请先给自己上传的薯条打分。")
             value = int(action.enabled)
+        elif option == "gallery":
+            if action.enabled and (row["example"] or row["created"] < expiry_cutoff() or not json.loads(row["fries"])):
+                raise ValueError("只能公开自己上传且有检测结果的照片。")
+            value = (row["gallery"] or secrets.token_urlsafe(24)) if action.enabled else None
         else:
             value = (row["share"] or secrets.token_urlsafe(24)) if action.enabled else None
         con.execute(f"UPDATE scans SET {option}=?, updated=?, revision=revision+1 WHERE id=? AND owner=?",
                     (value, db.now(), sid, owner))
         return db.describe(db.row_for(con, sid, owner))
+
+
+LISTED = "gallery IS NOT NULL AND example IS NULL AND created>=?"
+
+
+@app.get("/api/gallery")
+def gallery():
+    # Up to two rows of candidates so the browser can skip the last three.
+    with db.connect(ROOT) as con:
+        rows = con.execute(f"SELECT gallery, fries FROM scans WHERE {LISTED} ORDER BY random() LIMIT 6",
+                           (expiry_cutoff(),))
+        return [{"key": row["gallery"], "score": db.describe(row, summary=True)["score"]} for row in rows]
+
+
+def listed(key, columns):
+    with db.connect(ROOT) as con:
+        row = con.execute(f"SELECT {columns} FROM scans WHERE gallery=? AND {LISTED}",
+                          (key, expiry_cutoff())).fetchone()
+    if not row:
+        raise HTTPException(404, "这盒薯条已撤下或已过期。")
+    return row
+
+
+@app.get("/api/gallery/{key}")
+def gallery_item(key: str):
+    item = db.describe(listed(key, "width, height, fries"))
+    # The public gallery only shows predictions. Tasting scores stay link-only.
+    item.update(rated=0, personal=None, example=None)
+    item["fries"] = [{k: f[k] for k in ("id", "number", "center", "bbox", "polygon", "predicted", "features")}
+                     | {"rating": None} for f in item["fries"]]
+    return item
+
+
+@app.get("/api/gallery/{key}/{kind}")
+def gallery_image(key: str, kind: Literal["thumb", "preview"]):
+    row = listed(key, "thumb" if kind == "thumb" else "original")
+    return Response(row[0], media_type="image/jpeg")
 
 
 @app.get("/api/shared/{key}")

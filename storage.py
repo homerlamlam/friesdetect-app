@@ -98,7 +98,7 @@ def row_for(con, scan_id, owner=None):
     if owner is None:
         row = con.execute(f"SELECT {COLUMNS} FROM scans WHERE id=?", (scan_id,)).fetchone()
     else:
-        row = con.execute(f"SELECT {COLUMNS}, share, consent FROM scans WHERE id=? AND owner=?",
+        row = con.execute(f"SELECT {COLUMNS}, share, consent, gallery FROM scans WHERE id=? AND owner=?",
                           (scan_id, owner)).fetchone()
     if row is None:
         raise KeyError("找不到这次检测，它可能已被删除。")
@@ -153,6 +153,8 @@ def change(scan_id, action, *, cloud_root=None, owner=None):
                 fries.remove(target)
         con.execute("UPDATE scans SET fries=?, updated=?, revision=revision+1 WHERE id=?",
                     (json.dumps(fries), now(), scan_id))
+        if owner is not None and not fries:
+            con.execute("UPDATE scans SET gallery=NULL WHERE id=? AND owner=?", (scan_id, owner))
         return describe(row_for(con, scan_id, owner))
 
 

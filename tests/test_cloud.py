@@ -134,7 +134,73 @@ def test_example_cache_is_private(clients):
     r = a.patch(route,json={"op":"rate","rating":42,"fry":s1["fries"][0]["id"],"revision":1})
     assert r.json()["personal"]==42
     assert a.put(route+"/consent",json={"revision":2,"enabled":True}).status_code==400
+    assert a.put(route+"/gallery",json={"revision":2,"enabled":True}).status_code==400
     assert a.post("/api/examples/wave").json()["personal"]==42
     s2 = b.post("/api/examples/wave").json()
     assert s2["personal"] is None and s1["id"]!=s2["id"]
     assert s2["count"]==8 and not training()
+
+
+def test_gallery_is_opt_in_and_separate_from_links_and_training(clients):
+    a,b = clients
+    route = rated(a, 72)
+    assert b.get("/api/gallery").json()==[]
+    assert b.put(route+"/gallery",json={"revision":3,"enabled":True}).status_code==404
+    link = a.put(route+"/share",json={"revision":3,"enabled":True}).json()["share"]
+    assert a.put(route+"/consent",json={"revision":4,"enabled":True}).is_success
+    assert b.get("/api/gallery").json()==[]
+    assert a.put(route+"/gallery",json={"revision":3,"enabled":True}).status_code==409
+    item = a.put(route+"/gallery",json={"revision":5,"enabled":True}).json()
+    key = item["gallery"]
+    assert key and key != link
+    assert b.get("/api/gallery").json()==[{"key":key,"score":item["score"]}]
+    assert b.get("/api/shared/"+key).status_code==404
+    assert b.get("/api/gallery/"+link).status_code==404
+    gallery = "/api/gallery/"+key
+    view = b.get(gallery).json()
+    assert set(view)=={"width","height","score","count","fries","personal","rated","example"}
+    assert view["score"]==item["score"] and view["rated"]==0 and view["personal"] is None
+    assert all(f["rating"] is None for f in view["fries"])
+    for path in (gallery+"/thumb",gallery+"/preview"):
+        response = b.get(path)
+        assert response.is_success and "no-store" in response.headers["cache-control"]
+        assert not Image.open(BytesIO(response.content)).getexif()
+    assert b.patch(gallery,json={}).status_code>=400
+    assert a.put(route+"/gallery",json={"revision":6,"enabled":False}).is_success
+    assert b.get("/api/gallery").json()==[]
+    assert all(b.get(gallery+p).status_code==404 for p in ("","/thumb","/preview"))
+    assert b.get("/api/shared/"+link).json()["personal"]==72 and training()==[72]
+    again = a.put(route+"/gallery",json={"revision":7,"enabled":True}).json()
+    assert again["gallery"]!=key
+    assert a.delete(route+"?revision=8").is_success
+    assert b.get("/api/gallery").json()==[]
+    assert b.get("/api/gallery/"+again["gallery"]+"/preview").status_code==404
+
+
+def test_gallery_removal_and_expiry(clients):
+    a,b = clients
+    route = rated(a, 0)
+    item = a.put(route+"/gallery",json={"revision":3,"enabled":True}).json()
+    assert not item["share"] and not item["consent"] and not training()
+    removed = a.patch(route,json={"op":"remove","fry":item["fries"][0]["id"],"revision":4}).json()
+    assert not removed["gallery"] and not b.get("/api/gallery").json()
+    assert a.put(route+"/gallery",json={"revision":5,"enabled":True}).status_code==400
+    route = rated(a, 85)
+    key = a.put(route+"/gallery",json={"revision":3,"enabled":True}).json()["gallery"]
+    with db.connect(cloud.ROOT) as con:
+        con.execute("UPDATE scans SET created='2000-01-01' WHERE gallery=?", (key,))
+    assert not b.get("/api/gallery").json()
+    assert all(b.get("/api/gallery/"+key+p).status_code==404 for p in ("","/thumb","/preview"))
+
+
+def test_gallery_upgrade_keeps_older_records_private(clients):
+    a,b = clients
+    route = rated(a, 88)
+    token = a.put(route+"/share",json={"revision":3,"enabled":True}).json()["share"]
+    with db.connect(cloud.ROOT) as con:
+        con.execute("DROP INDEX gallery_key")
+        con.execute("ALTER TABLE scans DROP COLUMN gallery")
+    cloud.init()
+    assert not b.get("/api/gallery").json()
+    assert b.get("/api/shared/"+token).json()["personal"]==88
+    assert a.get(route).json()["gallery"] is None
